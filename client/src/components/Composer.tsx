@@ -1,0 +1,220 @@
+import { useEffect, useRef, useState } from "react";
+import { analyzeMedia } from "../api";
+import { makeThumbnail } from "../media";
+import type { Analysis, Post } from "../types";
+
+interface Props {
+  niche: string;
+  onSave: (post: Post) => void;
+}
+
+const MAX_SIZE = 20 * 1024 * 1024;
+
+export default function Composer({ niche, onSave }: Props) {
+  const [file, setFile] = useState<File | null>(null);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [analysis, setAnalysis] = useState<Analysis | null>(null);
+  const [selected, setSelected] = useState(0);
+  const [captionText, setCaptionText] = useState("");
+  const [tags, setTags] = useState<string[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [dragging, setDragging] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  // Free the preview URL when the file changes
+  useEffect(() => {
+    return () => {
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
+    };
+  }, [previewUrl]);
+
+  function pickFile(next: File | undefined) {
+    if (!next) return;
+    if (!next.type.startsWith("image/") && !next.type.startsWith("video/")) {
+      setError("Please choose a photo or a video.");
+      return;
+    }
+    if (next.size > MAX_SIZE) {
+      setError("That file is over 20 MB. Try a shorter clip.");
+      return;
+    }
+    setFile(next);
+    setPreviewUrl(URL.createObjectURL(next));
+    setAnalysis(null);
+    setError(null);
+  }
+
+  async function generate() {
+    if (!file) return;
+    setLoading(true);
+    setError(null);
+    try {
+      const result = await analyzeMedia(file, niche);
+      setAnalysis(result);
+      setSelected(0);
+      setCaptionText(result.captions[0]?.text ?? "");
+      setTags(result.hashtags);
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  function chooseCaption(index: number) {
+    if (!analysis) return;
+    setSelected(index);
+    setCaptionText(analysis.captions[index].text);
+  }
+
+  function toggleTag(tag: string) {
+    setTags((prev) =>
+      prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag]
+    );
+  }
+
+  async function save() {
+    if (!file || !previewUrl || !analysis) return;
+    const thumbnail = await makeThumbnail(file, previewUrl);
+    onSave({
+      id: crypto.randomUUID(),
+      kind: file.type.startsWith("video/") ? "video" : "image",
+      thumbnail,
+      summary: analysis.summary,
+      hook: analysis.hook,
+      caption: captionText,
+      hashtags: tags,
+      bestTime: analysis.bestTime,
+      date: null,
+      createdAt: Date.now(),
+    });
+    reset();
+  }
+
+  function reset() {
+    setFile(null);
+    setPreviewUrl(null);
+    setAnalysis(null);
+    setError(null);
+    if (inputRef.current) inputRef.current.value = "";
+  }
+
+  const isVideo = file?.type.startsWith("video/");
+
+  return (
+    <section className="panel composer">
+      <div className="panel-head">
+        <h2>New post</h2>
+        {file && (
+          <button className="link" onClick={reset}>
+            Start over
+          </button>
+        )}
+      </div>
+
+      {!file ? (
+        <label
+          className={`dropzone ${dragging ? "is-dragging" : ""}`}
+          onDragOver={(e) => {
+            e.preventDefault();
+            setDragging(true);
+          }}
+          onDragLeave={() => setDragging(false)}
+          onDrop={(e) => {
+            e.preventDefault();
+            setDragging(false);
+            pickFile(e.dataTransfer.files[0]);
+          }}
+        >
+          <input
+            ref={inputRef}
+            type="file"
+            accept="image/*,video/*"
+            hidden
+            onChange={(e) => pickFile(e.target.files?.[0])}
+          />
+          <span className="dropzone-icon">＋</span>
+          <strong>Drop a photo or short video</strong>
+          <span className="muted">or click to choose · up to 20 MB</span>
+        </label>
+      ) : (
+        <div className="composer-body">
+          <div className="preview">
+            {isVideo ? (
+              <video src={previewUrl!} controls muted playsInline />
+            ) : (
+              <img src={previewUrl!} alt="Your upload" />
+            )}
+          </div>
+
+          {!analysis && (
+            <button className="primary wide" onClick={generate} disabled={loading}>
+              {loading ? (
+                <>
+                  <span className="spinner" /> Watching your {isVideo ? "video" : "photo"}…
+                </>
+              ) : (
+                "✨ Generate captions"
+              )}
+            </button>
+          )}
+        </div>
+      )}
+
+      {error && <p className="error">{error}</p>}
+
+      {analysis && (
+        <div className="results">
+          <div className="hook">
+            <span className="label">Hook · first 3 seconds</span>
+            <p>“{analysis.hook}”</p>
+          </div>
+
+          <div>
+            <span className="label">Pick a caption</span>
+            <div className="caption-options">
+              {analysis.captions.map((c, i) => (
+                <button
+                  key={c.tone}
+                  className={`caption-option ${i === selected ? "is-selected" : ""}`}
+                  onClick={() => chooseCaption(i)}
+                >
+                  <span className="tone">{c.tone}</span>
+                  {c.text}
+                </button>
+              ))}
+            </div>
+            <textarea
+              value={captionText}
+              onChange={(e) => setCaptionText(e.target.value)}
+              rows={3}
+              aria-label="Edit caption"
+            />
+          </div>
+
+          <div>
+            <span className="label">Hashtags · tap to remove</span>
+            <div className="tags">
+              {analysis.hashtags.map((tag) => (
+                <button
+                  key={tag}
+                  className={`tag ${tags.includes(tag) ? "" : "is-off"}`}
+                  onClick={() => toggleTag(tag)}
+                >
+                  {tag}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <p className="best-time">🕒 {analysis.bestTime}</p>
+
+          <button className="primary wide" onClick={save}>
+            Save to planner
+          </button>
+        </div>
+      )}
+    </section>
+  );
+}

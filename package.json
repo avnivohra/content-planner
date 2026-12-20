@@ -1,0 +1,12 @@
+{
+  "name": "influeasy",
+  "private": true,
+  "description": "AI content planner for creators",
+  "scripts": {
+    "build": "npm install --prefix client --include=dev && npm run build --prefix client && npm install --prefix server --include=dev",
+    "start": "npm start --prefix server"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

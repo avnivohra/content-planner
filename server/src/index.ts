@@ -1,17 +1,216 @@
 import express from "express";
 import cors from "cors";
+import multer from "multer";
+import rateLimit from "express-rate-limit";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { GoogleGenAI, Type } from "@google/genai";
 import "dotenv/config";
 
 const app = express();
+app.set("trust proxy", 1); // needed behind Render's proxy so each visitor is counted separately
 app.use(cors());
-app.use(express.json({ limit: "10mb" })); // images can be large
+app.use(express.json());
 
-// Simple check that the server is alive
-app.get("/api/health", (_req, res) => {
-  res.json({ status: "ok" });
+// Each visitor gets 15 AI requests per 15 minutes, so a public link can't use up the free quota
+const aiLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 15,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  message: { error: "You've hit the limit for now. Try again in a few minutes." },
 });
+app.use("/api/analyze", aiLimiter);
+app.use("/api/brief", aiLimiter);
+
+// Uploads stay in memory. 20 MB is enough for a short Reel.
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 20 * 1024 * 1024 },
+});
+
+// v1beta is the API version that lists every model available to this key
+const ai = new GoogleGenAI({
+  apiKey: process.env.GEMINI_API_KEY,
+  apiVersion: "v1beta",
+});
+const MODEL = process.env.GEMINI_MODEL || "gemini-flash-latest";
+const FALLBACK_MODEL = process.env.GEMINI_FALLBACK_MODEL;
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+// Gemini sometimes answers 503 (busy) or 429 (rate limited).
+// Retry with backoff (1s, 2s, 4s), then try the fallback model.
+async function generateWithRetry(
+  request: Omit<Parameters<typeof ai.models.generateContent>[0], "model">
+) {
+  const models = [MODEL, FALLBACK_MODEL].filter(Boolean) as string[];
+  let lastError: unknown;
+
+  for (const model of models) {
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      try {
+        return await ai.models.generateContent({ ...request, model });
+      } catch (err: any) {
+        lastError = err;
+        if (err?.status !== 503 && err?.status !== 429) throw err;
+        console.warn(`${model} busy (attempt ${attempt}), retrying...`);
+        await sleep(1000 * 2 ** (attempt - 1));
+      }
+    }
+  }
+  throw lastError;
+}
+
+const analysisSchema = {
+  type: Type.OBJECT,
+  properties: {
+    summary: { type: Type.STRING },
+    hook: { type: Type.STRING },
+    captions: {
+      type: Type.ARRAY,
+      items: {
+        type: Type.OBJECT,
+        properties: {
+          tone: { type: Type.STRING },
+          text: { type: Type.STRING },
+        },
+        required: ["tone", "text"],
+      },
+    },
+    hashtags: { type: Type.ARRAY, items: { type: Type.STRING } },
+    bestTime: { type: Type.STRING },
+  },
+  required: ["summary", "hook", "captions", "hashtags", "bestTime"],
+};
+
+const briefSchema = {
+  type: Type.OBJECT,
+  properties: {
+    headline: { type: Type.STRING },
+    pitch: { type: Type.STRING },
+    brandFit: { type: Type.ARRAY, items: { type: Type.STRING } },
+    deliverables: { type: Type.ARRAY, items: { type: Type.STRING } },
+  },
+  required: ["headline", "pitch", "brandFit", "deliverables"],
+};
+
+app.get("/api/health", (_req, res) => {
+  res.json({ status: "ok", model: MODEL });
+});
+
+app.post("/api/analyze", upload.single("media"), async (req, res) => {
+  if (!req.file) {
+    return res.status(400).json({ error: "No file uploaded" });
+  }
+
+  const { mimetype, buffer } = req.file;
+  if (!mimetype.startsWith("image/") && !mimetype.startsWith("video/")) {
+    return res.status(400).json({ error: "Please upload an image or video" });
+  }
+
+  // iPhone videos (.MOV) arrive as "video/quicktime", which Gemini calls "video/mov"
+  const mimeType = mimetype === "video/quicktime" ? "video/mov" : mimetype;
+  const niche = req.body.niche?.trim() || "lifestyle";
+  const kind = mimetype.startsWith("video/") ? "video" : "image";
+
+  const prompt = `You are a social media strategist for a ${niche} creator.
+Look at this ${kind} and return:
+- summary: one sentence describing what's in it
+- hook: a scroll-stopping opening line for the first 3 seconds
+- captions: exactly 3 Instagram captions with the tones "casual", "funny" and "aesthetic",
+  each under 150 characters, no hashtags
+- hashtags: 8 relevant hashtags mixing popular and niche ones, each starting with #
+- bestTime: a suggested day and time to post, with a short reason (one sentence)`;
+
+  try {
+    const response = await generateWithRetry({
+      contents: [
+        { inlineData: { mimeType, data: buffer.toString("base64") } },
+        { text: prompt },
+      ],
+      config: {
+        responseMimeType: "application/json",
+        responseSchema: analysisSchema,
+      },
+    });
+
+    res.json(JSON.parse(response.text ?? "{}"));
+  } catch (err: any) {
+    console.error(err);
+    const busy = err?.status === 503 || err?.status === 429;
+    res.status(busy ? 503 : 500).json({
+      error: busy
+        ? "The AI is busy right now. Try again in a minute."
+        : "AI analysis failed",
+    });
+  }
+});
+
+app.post("/api/brief", async (req, res) => {
+  const { summary, caption, hashtags, niche } = req.body ?? {};
+  if (!summary || !caption) {
+    return res.status(400).json({ error: "summary and caption are required" });
+  }
+
+  const prompt = `You help a ${niche || "lifestyle"} creator pitch brand partnerships.
+Here is one of their posts:
+- What it shows: ${summary}
+- Caption: ${caption}
+- Hashtags: ${(hashtags ?? []).join(" ")}
+
+Write a short brand brief:
+- headline: a catchy one-line title for the pitch
+- pitch: 2-3 sentences a brand manager would read, explaining why this content works for a sponsorship
+- brandFit: 4 types of brands that would be a natural fit
+- deliverables: 3 concrete deliverables the creator could offer (e.g. "1 Reel + 3 Stories")`;
+
+  try {
+    const response = await generateWithRetry({
+      contents: [{ text: prompt }],
+      config: {
+        responseMimeType: "application/json",
+        responseSchema: briefSchema,
+      },
+    });
+
+    res.json(JSON.parse(response.text ?? "{}"));
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: "Could not write the brief" });
+  }
+});
+
+// In production, the server also serves the built React app
+const clientDist = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  "../../client/dist"
+);
+if (fs.existsSync(clientDist)) {
+  app.use(express.static(clientDist));
+  app.get(/^\/(?!api\/).*/, (_req, res) => {
+    res.sendFile(path.join(clientDist, "index.html"));
+  });
+}
+
+// Turn upload errors (like a file that's too big) into clear messages
+app.use(
+  (
+    err: any,
+    _req: express.Request,
+    res: express.Response,
+    _next: express.NextFunction
+  ) => {
+    if (err instanceof multer.MulterError && err.code === "LIMIT_FILE_SIZE") {
+      return res.status(413).json({ error: "File is too big (max 20 MB)" });
+    }
+    console.error(err);
+    res.status(500).json({ error: "Something went wrong" });
+  }
+);
 
 const PORT = process.env.PORT || 3001;
 app.listen(PORT, () => {
-  console.log(`Server running on http://localhost:${PORT}`);
+  console.log(`Server running on http://localhost:${PORT} using ${MODEL}`);
 });
