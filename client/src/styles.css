@@ -319,6 +319,7 @@ button:disabled {
 
 .composer-body {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 14px;
 }
 
@@ -365,6 +366,7 @@ button:disabled {
 
 .results {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 18px;
   margin-top: 18px;
   animation: rise 0.3s ease;
@@ -673,7 +675,7 @@ textarea:focus {
 
 .modal-grid {
   display: grid;
-  grid-template-columns: 200px 1fr;
+  grid-template-columns: 200px minmax(0, 1fr);
   gap: 20px;
 }
 
@@ -835,4 +837,27 @@ textarea:focus {
   color: var(--accent-ink);
   font-size: 13px;
   line-height: 1.4;
+}
+
+/* Long AI text (a giant hashtag, a word with no spaces) must wrap,
+   never push a panel wider than its column */
+.layout > *,
+.modal-main {
+  min-width: 0;
+}
+
+.hook p,
+.caption-option,
+.tag,
+.post-caption,
+.modal-hook,
+.best-time,
+.brief-body,
+textarea {
+  overflow-wrap: anywhere;
+}
+
+.tag {
+  max-width: 100%;
+  text-align: left;
 }
