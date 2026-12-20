@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import Composer from "./components/Composer";
+import Logo from "./components/Logo";
 import PostModal from "./components/PostModal";
 import WeekPlanner from "./components/WeekPlanner";
 import { usePosts } from "./usePosts";
@@ -19,9 +20,7 @@ export default function App() {
     <div className="app">
       <header className="topbar">
         <div className="brand">
-          <span className="logo" aria-hidden>
-            ◎
-          </span>
+          <Logo />
           <div>
             <h1>Influeasy</h1>
             <p>AI content planner for creators</p>
