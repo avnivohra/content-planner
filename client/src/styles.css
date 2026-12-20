@@ -762,3 +762,38 @@ textarea:focus {
   font-size: 14px;
   line-height: 1.6;
 }
+
+/* Share to Instagram */
+.share {
+  display: grid;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.share-button {
+  border: none;
+  border-radius: 12px;
+  padding: 12px 18px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: #ff5fa2;
+  color: #ffffff;
+  transition: transform 0.1s ease, filter 0.15s ease;
+}
+
+.share-button:hover {
+  filter: brightness(1.06);
+}
+
+.share-button:active {
+  transform: scale(0.98);
+}
+
+.share-message {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+}

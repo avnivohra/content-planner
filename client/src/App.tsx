@@ -4,6 +4,7 @@ import Logo from "./components/Logo";
 import PostModal from "./components/PostModal";
 import ThemeToggle from "./components/ThemeToggle";
 import WeekPlanner from "./components/WeekPlanner";
+import { deleteMedia } from "./mediaStore";
 import { usePosts } from "./usePosts";
 import { useTheme } from "./useTheme";
 
@@ -59,6 +60,7 @@ export default function App() {
           onUpdate={(changes) => updatePost(openPost.id, changes)}
           onDelete={() => {
             deletePost(openPost.id);
+            deleteMedia(openPost.id);
             setOpenId(null);
           }}
         />

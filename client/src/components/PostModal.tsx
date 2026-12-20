@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { writeBrief } from "../api";
 import type { Post } from "../types";
+import ShareButton from "./ShareButton";
 
 interface Props {
   post: Post;
@@ -83,8 +84,10 @@ export default function PostModal({ post, niche, onClose, onUpdate, onDelete }: 
             </label>
             <p className="best-time">🕒 {post.bestTime}</p>
 
+            <ShareButton post={post} />
+
             <div className="modal-actions">
-              <button className="primary" onClick={copyCaption}>
+              <button className="secondary" onClick={copyCaption}>
                 {copied ? "Copied!" : "Copy caption + tags"}
               </button>
               <button className="danger" onClick={onDelete}>

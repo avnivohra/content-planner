@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { analyzeMedia } from "../api";
 import { makeThumbnail, shrinkForUpload } from "../media";
+import { saveMedia } from "../mediaStore";
 import type { Analysis, Post } from "../types";
 
 interface Props {
@@ -92,8 +93,10 @@ export default function Composer({ niche, onSave }: Props) {
   async function save() {
     if (!file || !previewUrl || !analysis) return;
     const thumbnail = await makeThumbnail(file, previewUrl);
+    const id = crypto.randomUUID();
+    await saveMedia(id, file); // keep the full-quality original for sharing
     onSave({
-      id: crypto.randomUUID(),
+      id,
       kind: file.type.startsWith("video/") ? "video" : "image",
       thumbnail,
       summary: analysis.summary,

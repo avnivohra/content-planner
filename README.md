@@ -9,7 +9,8 @@ Influeasy helps creators go from a raw photo or clip to a planned post. Upload y
 - **Edit before saving:** pick a caption, edit it and switch off any hashtags you don't want.
 - **Weekly planner:** drag posts from "Ready to schedule" onto a day, move them between days or back to the tray, and browse other weeks.
 - **Brand brief:** turn any post into a short sponsorship pitch with brand-fit ideas and deliverables.
-- **Saved locally:** posts stay in your browser between visits.
+- **Share to Instagram:** opens your phone's share sheet with the full-quality photo or video and copies the caption and hashtags, ready to paste. On a computer, it downloads the file instead.
+- **Saved locally:** posts stay in your browser between visits. Thumbnails live in localStorage, and full-quality originals live in IndexedDB for sharing.
 - **Light and dark mode:** follows your device at first, then remembers your choice.
 
 ## Tech stack
@@ -68,5 +69,6 @@ AI routes are rate-limited (15 requests per visitor every 15 minutes) so a publi
 
 ## Next steps
 
+- Direct Instagram publishing with the Instagram API (Business Login for Instagram, the `instagram_business_content_publish` permission, cloud media hosting so Meta can fetch files, and a background job to publish at the scheduled time)
 - Accounts and a database so posts sync across devices
 - Engagement data to learn which hooks and posting times perform best
