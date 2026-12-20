@@ -12,6 +12,7 @@ Influeasy helps creators go from a raw photo or clip to a planned post. Upload y
 - **Brand brief:** turn any post into a short sponsorship pitch with brand-fit ideas and deliverables.
 - **Share to Instagram:** opens your phone's share sheet with the full-quality photo or video and copies the caption and hashtags, ready to paste. On a computer, it downloads the file instead.
 - **Saved locally:** posts stay in your browser between visits. Thumbnails live in localStorage, and full-quality originals live in IndexedDB for sharing.
+- **Accounts:** sign up with email and password and your posts, niche and voice follow you to every device. Guests can try everything without an account, and their posts can be moved into an account after signing up.
 - **Installable app:** add it to your phone's home screen (or click "Install app" in Chrome) and it opens full-screen with its own icon, like a native app.
 - **Light and dark mode:** follows your device at first, then remembers your choice.
 
@@ -22,6 +23,7 @@ Influeasy helps creators go from a raw photo or clip to a planned post. Upload y
 | Front end | React 19, TypeScript, Vite, plain CSS |
 | Back end | Node, Express 5, TypeScript, Multer for uploads |
 | AI | Google Gemini via `@google/genai`, with JSON schema output |
+| Accounts and data | Supabase (Auth, Postgres with Row Level Security, Storage) |
 
 ## How it works
 
@@ -52,15 +54,29 @@ npm run dev               # http://localhost:5173
 
 The client forwards `/api` requests to the server during development (see `client/vite.config.ts`).
 
+## Accounts setup (Supabase)
+
+1. Create a free project at [supabase.com](https://supabase.com).
+2. In **SQL Editor**, run [`supabase/schema.sql`](supabase/schema.sql). It creates the `posts` table, turns on Row Level Security so each user can only reach their own rows, and creates a private `media` bucket where each user can only reach their own folder.
+3. In **Authentication → URL Configuration**, set the Site URL to your live URL and add `http://localhost:5173` as a redirect URL.
+4. Add the project URL and publishable key as environment variables (locally in `client/.env` and `server/.env`, and on your host):
+
+```
+VITE_SUPABASE_URL=https://your-project.supabase.co
+VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
+```
+
+Without these, the app runs in guest mode only. The server uses the same values to verify login tokens (`supabase.auth.getClaims`), and signed-in users get a larger AI allowance than guests.
+
 ## Deploy
 
 In production, the Express server also serves the built React app, so the whole project runs as **one web service** (for example on Render):
 
 - **Build command:** `npm run build` (builds the client and installs the server)
 - **Start command:** `npm start`
-- **Environment variables:** `GEMINI_API_KEY`, `GEMINI_MODEL`, `GEMINI_FALLBACK_MODEL`
+- **Environment variables:** `GEMINI_API_KEY`, `GEMINI_MODEL`, `GEMINI_FALLBACK_MODEL`, plus `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` for accounts
 
-AI routes are rate-limited (15 requests per visitor every 15 minutes) so a public link can't use up the API quota.
+AI routes are rate-limited (10 requests per guest and 40 per signed-in user every 15 minutes) so a public link can't use up the API quota.
 
 ## API
 
@@ -73,5 +89,5 @@ AI routes are rate-limited (15 requests per visitor every 15 minutes) so a publi
 ## Next steps
 
 - Direct Instagram publishing with the Instagram API (Business Login for Instagram, the `instagram_business_content_publish` permission, cloud media hosting so Meta can fetch files, and a background job to publish at the scheduled time)
-- Accounts and a database so posts sync across devices
+- Sign in with Google
 - Engagement data to learn which hooks and posting times perform best

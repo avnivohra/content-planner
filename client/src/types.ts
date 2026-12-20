@@ -29,5 +29,6 @@ export interface Post {
   bestTime: string;
   date: string | null; // "YYYY-MM-DD", or null if not scheduled yet
   brief?: BrandBrief;
+  mediaPath?: string | null; // where the original file is stored in the cloud, if it is
   createdAt: number;
 }

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { downloadMedia } from "../cloudPosts";
 import { loadMedia } from "../mediaStore";
 import type { Post } from "../types";
 
@@ -17,11 +18,16 @@ export default function ShareButton({ post }: Props) {
   // straight from the click (browsers require that).
   useEffect(() => {
     let active = true;
-    loadMedia(post.id).then((f) => active && setFile(f));
+    (async () => {
+      // This device first, then the account's cloud copy
+      let found = await loadMedia(post.id);
+      if (!found && post.mediaPath) found = await downloadMedia(post.mediaPath);
+      if (active) setFile(found);
+    })();
     return () => {
       active = false;
     };
-  }, [post.id]);
+  }, [post.id, post.mediaPath]);
 
   const text = `${post.caption}\n\n${post.hashtags.join(" ")}`;
   const canShareFile =

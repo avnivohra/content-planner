@@ -1,7 +1,8 @@
 import express from "express";
 import cors from "cors";
 import multer from "multer";
-import { rateLimit } from "express-rate-limit";
+import { ipKeyGenerator, rateLimit } from "express-rate-limit";
+import { createClient } from "@supabase/supabase-js";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -22,16 +23,45 @@ app.set("trust proxy", 1); // needed behind Render's proxy so each visitor is co
 app.use(cors());
 app.use(express.json());
 
-// Each visitor gets 15 AI requests per 15 minutes, so a public link can't use up the free quota
+// Accounts (optional): if Supabase is configured, figure out who's calling
+// from the login token the app sends. Guests can still use the app.
+const SUPABASE_URL = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
+const SUPABASE_KEY =
+  process.env.SUPABASE_PUBLISHABLE_KEY || process.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+const supabase =
+  SUPABASE_URL && SUPABASE_KEY
+    ? createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: false } })
+    : null;
+
+type AuthedRequest = express.Request & { userId?: string };
+
+async function identifyUser(req: AuthedRequest, _res: express.Response, next: express.NextFunction) {
+  const token = req.headers.authorization?.replace(/^Bearer /, "");
+  if (supabase && token) {
+    try {
+      const { data } = await supabase.auth.getClaims(token);
+      if (data?.claims?.sub) req.userId = data.claims.sub;
+    } catch {
+      // treat as a guest if the token can't be checked
+    }
+  }
+  next();
+}
+
+// AI requests per 15 minutes: signed-in users get more than guests,
+// so a public link can't use up the free Gemini quota
 const aiLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  limit: 15,
+  limit: (req: AuthedRequest) => (req.userId ? 40 : 10),
+  keyGenerator: (req: AuthedRequest) =>
+    req.userId ? `user:${req.userId}` : ipKeyGenerator(req.ip ?? ""),
   standardHeaders: "draft-8",
   legacyHeaders: false,
-  message: { error: "You've hit the limit for now. Try again in a few minutes." },
+  message: {
+    error: "You've hit the limit for now. Try again in a few minutes, or log in for more.",
+  },
 });
-app.use("/api/analyze", aiLimiter);
-app.use("/api/brief", aiLimiter);
+app.use(["/api/analyze", "/api/brief"], identifyUser, aiLimiter);
 
 // Uploads are written to a temp file instead of memory, so big videos
 // don't crash a small server.
@@ -169,7 +199,7 @@ const briefSchema = {
 };
 
 app.get("/api/health", (_req, res) => {
-  res.json({ status: "ok", model: MODEL });
+  res.json({ status: "ok", model: MODEL, accounts: Boolean(supabase) });
 });
 
 app.post("/api/analyze", upload.single("media"), async (req, res) => {

@@ -5,6 +5,7 @@ import PostCard from "./PostCard";
 
 interface Props {
   posts: Post[];
+  loading?: boolean;
   onMove: (id: string, date: string | null) => void;
   onOpen: (post: Post) => void;
 }
@@ -40,7 +41,7 @@ function DropArea({
   );
 }
 
-export default function WeekPlanner({ posts, onMove, onOpen }: Props) {
+export default function WeekPlanner({ posts, loading, onMove, onOpen }: Props) {
   const [weekStart, setWeekStart] = useState(() => startOfWeek(new Date()));
   const todayKey = toKey(new Date());
   const unscheduled = posts.filter((p) => !p.date);
@@ -73,7 +74,9 @@ export default function WeekPlanner({ posts, onMove, onOpen }: Props) {
       <DropArea className="tray" onDropId={(id) => onMove(id, null)}>
         <span className="label">Ready to schedule · {unscheduled.length}</span>
         <div className="tray-items">
-          {unscheduled.length === 0 ? (
+          {loading ? (
+            <p className="muted small">Loading your posts…</p>
+          ) : unscheduled.length === 0 ? (
             <p className="muted small">Saved posts show up here. Drag them onto a day, or tap one to pick a date.</p>
           ) : (
             unscheduled.map((p) => <PostCard key={p.id} post={p} onOpen={onOpen} />)

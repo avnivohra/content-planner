@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { analyzeMedia } from "../api";
 import { makeThumbnail, shrinkForUpload } from "../media";
-import { saveMedia } from "../mediaStore";
 import type { Analysis, Post } from "../types";
 
 interface Props {
   niche: string;
-  onSave: (post: Post) => void;
+  voice: string;
+  onVoiceChange: (voice: string) => void;
+  onSave: (post: Post, file: File) => Promise<void>;
 }
 
 const MAX_SIZE = 200 * 1024 * 1024;
@@ -14,7 +15,7 @@ const BIG_FILE = 15 * 1024 * 1024; // above this, uploads take noticeably longer
 
 const STEPS = ["Uploading", "Watching your content", "Writing captions", "Picking hashtags"];
 
-export default function Composer({ niche, onSave }: Props) {
+export default function Composer({ niche, voice, onVoiceChange, onSave }: Props) {
   const [file, setFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [analysis, setAnalysis] = useState<Analysis | null>(null);
@@ -25,11 +26,7 @@ export default function Composer({ niche, onSave }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
   const [step, setStep] = useState(0);
-  const [voice, setVoice] = useState(() => localStorage.getItem("cue.voice") ?? "");
-
-  useEffect(() => {
-    localStorage.setItem("cue.voice", voice);
-  }, [voice]);
+  const [saving, setSaving] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
   // Move through the progress messages while the AI is working
@@ -98,11 +95,11 @@ export default function Composer({ niche, onSave }: Props) {
 
   async function save() {
     if (!file || !previewUrl || !analysis) return;
+    setSaving(true);
     const thumbnail = await makeThumbnail(file, previewUrl);
-    const id = crypto.randomUUID();
-    await saveMedia(id, file); // keep the full-quality original for sharing
-    onSave({
-      id,
+    await onSave(
+      {
+      id: crypto.randomUUID(),
       kind: file.type.startsWith("video/") ? "video" : "image",
       thumbnail,
       summary: analysis.summary,
@@ -112,7 +109,10 @@ export default function Composer({ niche, onSave }: Props) {
       bestTime: analysis.bestTime,
       date: null,
       createdAt: Date.now(),
-    });
+      },
+      file
+    );
+    setSaving(false);
     reset();
   }
 
@@ -204,7 +204,7 @@ export default function Composer({ niche, onSave }: Props) {
           </p>
           <textarea
             value={voice}
-            onChange={(e) => setVoice(e.target.value)}
+            onChange={(e) => onVoiceChange(e.target.value)}
             rows={4}
             placeholder={"e.g.\nfinally tried the place everyone keeps talking about. the hype is real\nsunday = matcha + no plans"}
             aria-label="Captions you've written before"
@@ -260,8 +260,8 @@ export default function Composer({ niche, onSave }: Props) {
 
           <p className="best-time">🕒 {analysis.bestTime}</p>
 
-          <button className="primary wide" onClick={save}>
-            Save to planner
+          <button className="primary wide" onClick={save} disabled={saving}>
+            {saving ? "Saving…" : "Save to planner"}
           </button>
         </div>
       )}
