@@ -24,6 +24,11 @@ export default function Composer({ niche, onSave }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
   const [step, setStep] = useState(0);
+  const [voice, setVoice] = useState(() => localStorage.getItem("cue.voice") ?? "");
+
+  useEffect(() => {
+    localStorage.setItem("cue.voice", voice);
+  }, [voice]);
   const inputRef = useRef<HTMLInputElement>(null);
 
   // Move through the progress messages while the AI is working
@@ -66,7 +71,7 @@ export default function Composer({ niche, onSave }: Props) {
     setError(null);
     try {
       const upload = await shrinkForUpload(file);
-      const result = await analyzeMedia(upload, niche);
+      const result = await analyzeMedia(upload, niche, voice);
       setAnalysis(result);
       setSelected(0);
       setCaptionText(result.captions[0]?.text ?? "");
@@ -178,6 +183,24 @@ export default function Composer({ niche, onSave }: Props) {
             </button>
           )}
         </div>
+      )}
+
+      {!analysis && (
+        <details className="voice">
+          <summary>
+            Match my voice <span className="muted">{voice ? "· on" : "· optional"}</span>
+          </summary>
+          <p className="muted small">
+            Paste 2–3 captions you've written before, so new ones sound like you.
+          </p>
+          <textarea
+            value={voice}
+            onChange={(e) => setVoice(e.target.value)}
+            rows={4}
+            placeholder={"e.g.\nfinally tried the place everyone keeps talking about. the hype is real\nsunday = matcha + no plans"}
+            aria-label="Captions you've written before"
+          />
+        </details>
       )}
 
       {error && <p className="error">{error}</p>}

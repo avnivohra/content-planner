@@ -6,6 +6,7 @@ Influeasy helps creators go from a raw photo or clip to a planned post. Upload y
 
 - **Upload a photo or short video** (drag and drop, up to 20 MB). Videos are sent whole, so the AI watches the clip instead of guessing from one frame.
 - **AI suggestions:** a 3-second hook, captions in three tones (casual, funny, aesthetic), hashtags and a suggested time to post, tailored to your niche.
+- **Sounds like you, not a bot:** paste a few of your own captions into "Match my voice" and new captions copy your tone, length and emoji habits. The prompt also steers away from common AI tells (em dashes, "elevate", "vibes", rhetorical questions), and the server cleans up anything that slips through.
 - **Edit before saving:** pick a caption, edit it and switch off any hashtags you don't want.
 - **Weekly planner:** drag posts from "Ready to schedule" onto a day, move them between days or back to the tray, and browse other weeks.
 - **Brand brief:** turn any post into a short sponsorship pitch with brand-fit ideas and deliverables.

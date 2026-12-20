@@ -12,10 +12,15 @@ async function handle<T>(res: Response): Promise<T> {
   return data as T;
 }
 
-export async function analyzeMedia(file: File, niche: string): Promise<Analysis> {
+export async function analyzeMedia(
+  file: File,
+  niche: string,
+  voice: string
+): Promise<Analysis> {
   const form = new FormData();
   form.append("media", file);
   form.append("niche", niche);
+  form.append("voice", voice);
 
   const res = await fetch(`${API_URL}/api/analyze`, { method: "POST", body: form });
   return handle<Analysis>(res);

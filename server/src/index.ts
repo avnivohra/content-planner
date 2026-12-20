@@ -91,6 +91,27 @@ async function generateWithRetry(request: GenerateRequest) {
   throw lastError;
 }
 
+// Rules that keep captions sounding like a person, not a bot
+const styleRules = (kind: string) => `How to sound human:
+- Write like a real person posting from their phone, not a brand or a copywriter.
+- Mention one specific, concrete detail from the ${kind} instead of generic praise.
+- Short and natural. Casual grammar and lowercase are fine. One emoji at most, often none.
+- Never use em dashes or en dashes. Use commas or periods.
+- Avoid these overused phrases: "elevate", "unleash", "dive into", "level up", "game changer",
+  "vibes", "obsessed", "living my best life", "who else", "tag someone", "let's be honest",
+  "in a world where", "it's giving", "main character", "not me", "a moment", "core memory".
+- No rhetorical questions to the audience, no lists of three adjectives, no exclamation marks in a row.
+- Each caption should sound different, like three different things the creator might actually say.`;
+
+// Clean up anything that still slips through
+function tidyCaption(text: string) {
+  return text
+    .replace(/\s*[—–]\s*/g, ", ")
+    .replace(/\s#[\w]+/g, "")
+    .replace(/!{2,}/g, "!")
+    .trim();
+}
+
 const analysisSchema = {
   type: Type.OBJECT,
   properties: {
@@ -143,14 +164,27 @@ app.post("/api/analyze", upload.single("media"), async (req, res) => {
   const niche = req.body.niche?.trim() || "lifestyle";
   const kind = mimetype.startsWith("video/") ? "video" : "image";
 
-  const prompt = `You are a social media strategist for a ${niche} creator.
-Look at this ${kind} and return:
-- summary: one sentence describing what's in it
-- hook: a scroll-stopping opening line for the first 3 seconds
-- captions: exactly 3 Instagram captions with the tones "casual", "funny" and "aesthetic",
-  each under 150 characters, no hashtags
-- hashtags: 8 relevant hashtags mixing popular and niche ones, each starting with #
-- bestTime: a suggested day and time to post, with a short reason (one sentence)`;
+  const voice = String(req.body.voice ?? "").trim().slice(0, 1500);
+
+  const prompt = `You write Instagram captions for a ${niche} creator, in their voice.
+Look closely at this ${kind}: what's actually in it, the setting, the mood, small details.
+
+Return:
+- summary: one plain sentence describing what's in it
+- hook: what they'd say or show in the first 3 seconds to stop the scroll
+- captions: exactly 3 captions with the tones "casual", "funny" and "aesthetic", each under 150 characters, no hashtags
+- hashtags: 8 hashtags a real creator would use, mixing popular and specific ones, each starting with #
+- bestTime: a suggested day and time to post, with a short reason (one sentence)
+
+${styleRules(kind)}
+${
+  voice
+    ? `Here are captions this creator actually wrote. Match their tone, length, punctuation, capitalization and emoji habits closely:
+"""
+${voice}
+"""`
+    : ""
+}`;
 
   try {
     const response = await generateWithRetry({
@@ -164,7 +198,13 @@ Look at this ${kind} and return:
       },
     });
 
-    res.json(JSON.parse(response.text ?? "{}"));
+    const result = JSON.parse(response.text ?? "{}");
+    result.captions = (result.captions ?? []).map((c: { tone: string; text: string }) => ({
+      ...c,
+      text: tidyCaption(c.text),
+    }));
+    result.hook = tidyCaption(result.hook ?? "");
+    res.json(result);
   } catch (err: any) {
     console.error(err);
     const busy = err?.status === 503 || err?.status === 429;
@@ -192,7 +232,10 @@ Write a short brand brief:
 - headline: a catchy one-line title for the pitch
 - pitch: 2-3 sentences a brand manager would read, explaining why this content works for a sponsorship
 - brandFit: 4 types of brands that would be a natural fit
-- deliverables: 3 concrete deliverables the creator could offer (e.g. "1 Reel + 3 Stories")`;
+- deliverables: 3 concrete deliverables the creator could offer (e.g. "1 Reel + 3 Stories")
+
+Write it the way a creator would write their own pitch: warm, specific and plain.
+No em dashes, no buzzwords like "elevate", "synergy", "leverage" or "authentic storytelling".`;
 
   try {
     const response = await generateWithRetry({
@@ -203,7 +246,10 @@ Write a short brand brief:
       },
     });
 
-    res.json(JSON.parse(response.text ?? "{}"));
+    const brief = JSON.parse(response.text ?? "{}");
+    brief.headline = tidyCaption(brief.headline ?? "");
+    brief.pitch = tidyCaption(brief.pitch ?? "");
+    res.json(brief);
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: "Could not write the brief" });

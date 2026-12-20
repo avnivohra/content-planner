@@ -797,3 +797,26 @@ textarea:focus {
   font-size: 13px;
   color: var(--muted);
 }
+
+/* Match my voice */
+.voice {
+  margin-top: 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 10px 12px;
+  background: var(--bg);
+}
+
+.voice summary {
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.voice summary .muted {
+  font-weight: 400;
+}
+
+.voice p {
+  margin: 8px 0;
+}
