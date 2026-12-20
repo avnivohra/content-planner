@@ -9,7 +9,7 @@ interface Props {
   onSave: (post: Post) => void;
 }
 
-const MAX_SIZE = 20 * 1024 * 1024;
+const MAX_SIZE = 200 * 1024 * 1024;
 
 const STEPS = ["Uploading", "Watching your content", "Writing captions", "Picking hashtags"];
 
@@ -56,7 +56,7 @@ export default function Composer({ niche, onSave }: Props) {
       return;
     }
     if (next.size > MAX_SIZE) {
-      setError("That file is over 20 MB. Try a shorter clip.");
+      setError("That file is over 200 MB. Try a shorter clip.");
       return;
     }
     setFile(next);
@@ -159,7 +159,7 @@ export default function Composer({ niche, onSave }: Props) {
           />
           <span className="dropzone-icon">＋</span>
           <strong>Drop a photo or short video</strong>
-          <span className="muted">or click to choose · up to 20 MB</span>
+          <span className="muted">or click to choose · up to 200 MB</span>
         </label>
       ) : (
         <div className="composer-body">

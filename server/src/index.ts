@@ -3,9 +3,12 @@ import cors from "cors";
 import multer from "multer";
 import { rateLimit } from "express-rate-limit";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
+  createPartFromUri,
+  FileState,
   GoogleGenAI,
   MediaResolution,
   ThinkingLevel,
@@ -30,10 +33,14 @@ const aiLimiter = rateLimit({
 app.use("/api/analyze", aiLimiter);
 app.use("/api/brief", aiLimiter);
 
-// Uploads stay in memory. 20 MB is enough for a short Reel.
+// Uploads are written to a temp file instead of memory, so big videos
+// don't crash a small server.
+const MAX_UPLOAD_MB = 200;
+const INLINE_LIMIT = 15 * 1024 * 1024; // smaller files go straight into the request
+
 const upload = multer({
-  storage: multer.memoryStorage(),
-  limits: { fileSize: 20 * 1024 * 1024 },
+  storage: multer.diskStorage({ destination: os.tmpdir() }),
+  limits: { fileSize: MAX_UPLOAD_MB * 1024 * 1024 },
 });
 
 // v1beta is the API version that lists every model available to this key
@@ -112,6 +119,22 @@ function tidyCaption(text: string) {
     .trim();
 }
 
+// Big files go through Gemini's Files API: upload once, wait until it's processed.
+async function uploadToGemini(filePath: string, mimeType: string) {
+  let file = await ai.files.upload({ file: filePath, config: { mimeType } });
+  const started = Date.now();
+
+  while (file.state === FileState.PROCESSING) {
+    if (Date.now() - started > 3 * 60 * 1000) throw new Error("Video processing took too long");
+    await sleep(2000);
+    file = await ai.files.get({ name: file.name! });
+  }
+  if (file.state === FileState.FAILED || !file.uri) {
+    throw new Error("Gemini couldn't process this file");
+  }
+  return file;
+}
+
 const analysisSchema = {
   type: Type.OBJECT,
   properties: {
@@ -154,8 +177,9 @@ app.post("/api/analyze", upload.single("media"), async (req, res) => {
     return res.status(400).json({ error: "No file uploaded" });
   }
 
-  const { mimetype, buffer } = req.file;
+  const { mimetype, path: tempPath, size } = req.file;
   if (!mimetype.startsWith("image/") && !mimetype.startsWith("video/")) {
+    fs.promises.unlink(tempPath).catch(() => {});
     return res.status(400).json({ error: "Please upload an image or video" });
   }
 
@@ -186,12 +210,22 @@ ${voice}
     : ""
 }`;
 
+  let geminiFileName: string | undefined;
+
   try {
+    let mediaPart;
+    if (size <= INLINE_LIMIT) {
+      const data = await fs.promises.readFile(tempPath);
+      mediaPart = { inlineData: { mimeType, data: data.toString("base64") } };
+    } else {
+      console.log(`Large file (${(size / 1024 / 1024).toFixed(1)} MB), uploading to Gemini Files API`);
+      const file = await uploadToGemini(tempPath, mimeType);
+      geminiFileName = file.name;
+      mediaPart = createPartFromUri(file.uri!, file.mimeType ?? mimeType);
+    }
+
     const response = await generateWithRetry({
-      contents: [
-        { inlineData: { mimeType, data: buffer.toString("base64") } },
-        { text: prompt },
-      ],
+      contents: [mediaPart, { text: prompt }],
       config: {
         responseMimeType: "application/json",
         responseSchema: analysisSchema,
@@ -213,6 +247,9 @@ ${voice}
         ? "The AI is busy right now. Try again in a minute."
         : "AI analysis failed",
     });
+  } finally {
+    fs.promises.unlink(tempPath).catch(() => {});
+    if (geminiFileName) ai.files.delete({ name: geminiFileName }).catch(() => {});
   }
 });
 
@@ -277,7 +314,7 @@ app.use(
     _next: express.NextFunction
   ) => {
     if (err instanceof multer.MulterError && err.code === "LIMIT_FILE_SIZE") {
-      return res.status(413).json({ error: "File is too big (max 20 MB)" });
+      return res.status(413).json({ error: `File is too big (max ${MAX_UPLOAD_MB} MB)` });
     }
     console.error(err);
     res.status(500).json({ error: "Something went wrong" });

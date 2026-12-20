@@ -4,7 +4,7 @@ Influeasy helps creators go from a raw photo or clip to a planned post. Upload y
 
 ## Features
 
-- **Upload a photo or short video** (drag and drop, up to 20 MB). Videos are sent whole, so the AI watches the clip instead of guessing from one frame.
+- **Upload a photo or short video** (drag and drop, up to 200 MB). Videos are sent whole, so the AI watches the clip instead of guessing from one frame.
 - **AI suggestions:** a 3-second hook, captions in three tones (casual, funny, aesthetic), hashtags and a suggested time to post, tailored to your niche.
 - **Sounds like you, not a bot:** paste a few of your own captions into "Match my voice" and new captions copy your tone, length and emoji habits. The prompt also steers away from common AI tells (em dashes, "elevate", "vibes", rhetorical questions), and the server cleans up anything that slips through.
 - **Edit before saving:** pick a caption, edit it and switch off any hashtags you don't want.
@@ -28,8 +28,9 @@ Influeasy helps creators go from a raw photo or clip to a planned post. Upload y
 2. The server sends the file to Gemini with a prompt and a **JSON schema**, so the answer always comes back in the same shape (`summary`, `hook`, `captions`, `hashtags`, `bestTime`).
 3. If Gemini is busy (503) or rate-limited (429), the server **retries with exponential backoff** (1s, 2s, 4s) and then falls back to a lighter model.
 4. To keep responses fast, photos are resized in the browser before upload (max 1600px), and Gemini runs with minimal thinking and low media resolution. If a model doesn't support those settings, the server retries without them.
-5. Saved posts store a small thumbnail made with a canvas, which keeps browser storage small.
-6. `POST /api/brief` turns a saved post into a brand pitch, using the same schema approach.
+5. Files up to 15 MB are sent inline with the request. Bigger ones (up to 200 MB) are streamed to disk, uploaded through Gemini's Files API, and deleted from Google once the captions are written.
+6. Saved posts store a small thumbnail made with a canvas, which keeps browser storage small.
+7. `POST /api/brief` turns a saved post into a brand pitch, using the same schema approach.
 
 ## Run it locally
 
