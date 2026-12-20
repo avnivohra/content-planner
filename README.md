@@ -12,6 +12,7 @@ Influeasy helps creators go from a raw photo or clip to a planned post. Upload y
 - **Brand brief:** turn any post into a short sponsorship pitch with brand-fit ideas and deliverables.
 - **Share to Instagram:** opens your phone's share sheet with the full-quality photo or video and copies the caption and hashtags, ready to paste. On a computer, it downloads the file instead.
 - **Saved locally:** posts stay in your browser between visits. Thumbnails live in localStorage, and full-quality originals live in IndexedDB for sharing.
+- **Installable app:** add it to your phone's home screen (or click "Install app" in Chrome) and it opens full-screen with its own icon, like a native app.
 - **Light and dark mode:** follows your device at first, then remembers your choice.
 
 ## Tech stack

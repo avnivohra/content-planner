@@ -74,7 +74,7 @@ export default function WeekPlanner({ posts, onMove, onOpen }: Props) {
         <span className="label">Ready to schedule · {unscheduled.length}</span>
         <div className="tray-items">
           {unscheduled.length === 0 ? (
-            <p className="muted small">Saved posts show up here. Drag them onto a day.</p>
+            <p className="muted small">Saved posts show up here. Drag them onto a day, or tap one to pick a date.</p>
           ) : (
             unscheduled.map((p) => <PostCard key={p.id} post={p} onOpen={onOpen} />)
           )}

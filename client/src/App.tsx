@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import Composer from "./components/Composer";
 import Logo from "./components/Logo";
+import InstallButton from "./components/InstallButton";
 import PostModal from "./components/PostModal";
 import ThemeToggle from "./components/ThemeToggle";
 import WeekPlanner from "./components/WeekPlanner";
@@ -39,6 +40,7 @@ export default function App() {
               placeholder="e.g. fashion, food, fitness"
             />
           </label>
+          <InstallButton />
           <ThemeToggle theme={theme} onToggle={toggleTheme} />
         </div>
       </header>
