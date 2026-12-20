@@ -10,6 +10,7 @@ interface Props {
 }
 
 const MAX_SIZE = 200 * 1024 * 1024;
+const BIG_FILE = 15 * 1024 * 1024; // above this, uploads take noticeably longer
 
 const STEPS = ["Uploading", "Watching your content", "Writing captions", "Picking hashtags"];
 
@@ -160,6 +161,7 @@ export default function Composer({ niche, onSave }: Props) {
           <span className="dropzone-icon">＋</span>
           <strong>Drop a photo or short video</strong>
           <span className="muted">or click to choose · up to 200 MB</span>
+          <span className="muted hint">Larger files take longer to process</span>
         </label>
       ) : (
         <div className="composer-body">
@@ -170,6 +172,13 @@ export default function Composer({ niche, onSave }: Props) {
               <img src={previewUrl!} alt="Your upload" />
             )}
           </div>
+
+          {!analysis && file.size > BIG_FILE && (
+            <p className="big-file-note">
+              This is a big file ({(file.size / 1024 / 1024).toFixed(0)} MB), so it may take a minute or two.
+              Keep this tab open while it works.
+            </p>
+          )}
 
           {!analysis && (
             <button className="primary wide" onClick={generate} disabled={loading}>

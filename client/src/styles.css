@@ -820,3 +820,19 @@ textarea:focus {
 .voice p {
   margin: 8px 0;
 }
+
+/* Upload size hints */
+.dropzone .hint {
+  font-size: 12px;
+  opacity: 0.8;
+}
+
+.big-file-note {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  font-size: 13px;
+  line-height: 1.4;
+}
