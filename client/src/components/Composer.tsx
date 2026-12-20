@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { analyzeMedia } from "../api";
-import { makeThumbnail } from "../media";
+import { makeThumbnail, shrinkForUpload } from "../media";
 import type { Analysis, Post } from "../types";
 
 interface Props {
@@ -9,6 +9,8 @@ interface Props {
 }
 
 const MAX_SIZE = 20 * 1024 * 1024;
+
+const STEPS = ["Uploading", "Watching your content", "Writing captions", "Picking hashtags"];
 
 export default function Composer({ niche, onSave }: Props) {
   const [file, setFile] = useState<File | null>(null);
@@ -20,7 +22,19 @@ export default function Composer({ niche, onSave }: Props) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
+  const [step, setStep] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
+
+  // Move through the progress messages while the AI is working
+  useEffect(() => {
+    if (!loading) return;
+    setStep(0);
+    const timer = setInterval(
+      () => setStep((s) => Math.min(s + 1, STEPS.length - 1)),
+      2500
+    );
+    return () => clearInterval(timer);
+  }, [loading]);
 
   // Free the preview URL when the file changes
   useEffect(() => {
@@ -50,7 +64,8 @@ export default function Composer({ niche, onSave }: Props) {
     setLoading(true);
     setError(null);
     try {
-      const result = await analyzeMedia(file, niche);
+      const upload = await shrinkForUpload(file);
+      const result = await analyzeMedia(upload, niche);
       setAnalysis(result);
       setSelected(0);
       setCaptionText(result.captions[0]?.text ?? "");
@@ -152,7 +167,7 @@ export default function Composer({ niche, onSave }: Props) {
             <button className="primary wide" onClick={generate} disabled={loading}>
               {loading ? (
                 <>
-                  <span className="spinner" /> Watching your {isVideo ? "video" : "photo"}…
+                  <span className="spinner" /> {STEPS[step]}…
                 </>
               ) : (
                 "✨ Generate captions"

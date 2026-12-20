@@ -1,11 +1,17 @@
 import express from "express";
 import cors from "cors";
 import multer from "multer";
-import rateLimit from "express-rate-limit";
+import { rateLimit } from "express-rate-limit";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { GoogleGenAI, Type } from "@google/genai";
+import {
+  GoogleGenAI,
+  MediaResolution,
+  ThinkingLevel,
+  Type,
+  type GenerateContentConfig,
+} from "@google/genai";
 import "dotenv/config";
 
 const app = express();
@@ -40,20 +46,42 @@ const FALLBACK_MODEL = process.env.GEMINI_FALLBACK_MODEL;
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
+type GenerateRequest = Omit<Parameters<typeof ai.models.generateContent>[0], "model">;
+
+// Captions don't need deep reasoning, and low media resolution means far fewer
+// tokens for photos and videos. Both make responses much faster.
+const FAST_CONFIG = {
+  thinkingConfig: { thinkingLevel: ThinkingLevel.MINIMAL },
+  mediaResolution: MediaResolution.MEDIA_RESOLUTION_LOW,
+};
+
 // Gemini sometimes answers 503 (busy) or 429 (rate limited).
 // Retry with backoff (1s, 2s, 4s), then try the fallback model.
-async function generateWithRetry(
-  request: Omit<Parameters<typeof ai.models.generateContent>[0], "model">
-) {
+// If a model rejects the speed settings (400), retry once without them.
+async function generateWithRetry(request: GenerateRequest) {
   const models = [MODEL, FALLBACK_MODEL].filter(Boolean) as string[];
   let lastError: unknown;
 
   for (const model of models) {
+    let config: GenerateContentConfig = { ...FAST_CONFIG, ...request.config };
+
     for (let attempt = 1; attempt <= 3; attempt++) {
+      const started = Date.now();
       try {
-        return await ai.models.generateContent({ ...request, model });
+        const response = await ai.models.generateContent({ ...request, config, model });
+        console.log(`${model} answered in ${((Date.now() - started) / 1000).toFixed(1)}s`);
+        return response;
       } catch (err: any) {
         lastError = err;
+
+        if (err?.status === 400 && "thinkingConfig" in config) {
+          console.warn(`${model} doesn't accept the speed settings, retrying without them`);
+          const { thinkingConfig, mediaResolution, ...rest } = config;
+          config = rest;
+          attempt--;
+          continue;
+        }
+
         if (err?.status !== 503 && err?.status !== 429) throw err;
         console.warn(`${model} busy (attempt ${attempt}), retrying...`);
         await sleep(1000 * 2 ** (attempt - 1));

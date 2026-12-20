@@ -10,6 +10,7 @@ Influeasy helps creators go from a raw photo or clip to a planned post. Upload y
 - **Weekly planner:** drag posts from "Ready to schedule" onto a day, move them between days or back to the tray, and browse other weeks.
 - **Brand brief:** turn any post into a short sponsorship pitch with brand-fit ideas and deliverables.
 - **Saved locally:** posts stay in your browser between visits.
+- **Light and dark mode:** follows your device at first, then remembers your choice.
 
 ## Tech stack
 
@@ -24,8 +25,9 @@ Influeasy helps creators go from a raw photo or clip to a planned post. Upload y
 1. The React app sends the file and your niche to `POST /api/analyze` as form data.
 2. The server sends the file to Gemini with a prompt and a **JSON schema**, so the answer always comes back in the same shape (`summary`, `hook`, `captions`, `hashtags`, `bestTime`).
 3. If Gemini is busy (503) or rate-limited (429), the server **retries with exponential backoff** (1s, 2s, 4s) and then falls back to a lighter model.
-4. Saved posts store a small thumbnail made with a canvas, which keeps browser storage small.
-5. `POST /api/brief` turns a saved post into a brand pitch, using the same schema approach.
+4. To keep responses fast, photos are resized in the browser before upload (max 1600px), and Gemini runs with minimal thinking and low media resolution. If a model doesn't support those settings, the server retries without them.
+5. Saved posts store a small thumbnail made with a canvas, which keeps browser storage small.
+6. `POST /api/brief` turns a saved post into a brand pitch, using the same schema approach.
 
 ## Run it locally
 

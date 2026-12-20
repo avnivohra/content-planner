@@ -2,11 +2,14 @@ import { useEffect, useState } from "react";
 import Composer from "./components/Composer";
 import Logo from "./components/Logo";
 import PostModal from "./components/PostModal";
+import ThemeToggle from "./components/ThemeToggle";
 import WeekPlanner from "./components/WeekPlanner";
 import { usePosts } from "./usePosts";
+import { useTheme } from "./useTheme";
 
 export default function App() {
   const { posts, addPost, updatePost, deletePost } = usePosts();
+  const { theme, toggleTheme } = useTheme();
   const [openId, setOpenId] = useState<string | null>(null);
   const [niche, setNiche] = useState(() => localStorage.getItem("cue.niche") ?? "lifestyle");
 
@@ -26,14 +29,17 @@ export default function App() {
             <p>AI content planner for creators</p>
           </div>
         </div>
-        <label className="niche">
+        <div className="topbar-actions">
+          <label className="niche">
           <span>My niche</span>
           <input
             value={niche}
             onChange={(e) => setNiche(e.target.value)}
-            placeholder="e.g. fashion, food, fitness"
-          />
-        </label>
+              placeholder="e.g. fashion, food, fitness"
+            />
+          </label>
+          <ThemeToggle theme={theme} onToggle={toggleTheme} />
+        </div>
       </header>
 
       <main className="layout">

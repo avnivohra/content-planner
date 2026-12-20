@@ -10,9 +10,37 @@
   --sun: #c6f432;
   --radius: 18px;
   --shadow: 0 1px 2px rgba(27, 20, 48, 0.04), 0 8px 24px rgba(27, 20, 48, 0.06);
+  --button: #1b1430;
+  --button-hover: #2e2448;
+  --on-button: #ffffff;
+  --hook-bg: #1b1430;
+  --overlay: rgba(27, 20, 48, 0.45);
+  color-scheme: light;
   font-family: "Inter", system-ui, sans-serif;
   color: var(--ink);
   background: var(--bg);
+}
+
+:root[data-theme="dark"] {
+  --bg: #120e1c;
+  --surface: #1c1629;
+  --ink: #f3effa;
+  --muted: #a79fbb;
+  --line: #2f2742;
+  --accent: #a78bfa;
+  --accent-ink: #c4b5fd;
+  --accent-soft: #2c2145;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 24px rgba(0, 0, 0, 0.35);
+  --button: #8b5cf6;
+  --button-hover: #7c3aed;
+  --on-button: #ffffff;
+  --hook-bg: #0b0812;
+  --overlay: rgba(5, 3, 10, 0.65);
+  color-scheme: dark;
+}
+
+body {
+  transition: background 0.2s ease, color 0.2s ease;
 }
 
 * {
@@ -113,6 +141,33 @@ button:disabled {
   box-shadow: 0 0 0 2px var(--accent-soft);
 }
 
+.topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.theme-toggle {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  transition: background 0.15s ease, transform 0.15s ease;
+}
+
+.theme-toggle:hover {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+
+.theme-toggle:active {
+  transform: scale(0.94);
+}
+
 /* Layout */
 .layout {
   display: grid;
@@ -182,12 +237,12 @@ button:disabled {
 }
 
 .primary {
-  background: var(--ink);
-  color: #fff;
+  background: var(--button);
+  color: var(--on-button);
 }
 
 .primary:hover:not(:disabled) {
-  background: #2e2448;
+  background: var(--button-hover);
 }
 
 .primary:active:not(:disabled) {
@@ -270,7 +325,7 @@ button:disabled {
 .preview {
   border-radius: 14px;
   overflow: hidden;
-  background: var(--ink);
+  background: #0f0b1a;
   max-height: 360px;
   display: grid;
   place-items: center;
@@ -323,7 +378,7 @@ button:disabled {
 }
 
 .hook {
-  background: var(--ink);
+  background: var(--hook-bg);
   color: #fff;
   border-radius: 14px;
   padding: 14px 16px;
@@ -578,7 +633,7 @@ textarea:focus {
 .overlay {
   position: fixed;
   inset: 0;
-  background: rgba(27, 20, 48, 0.45);
+  background: var(--overlay);
   display: grid;
   place-items: center;
   padding: 16px;
